@@ -73,6 +73,32 @@ int TestUtils()
 		TEST(filePath == "foo/bar/crash.txt", false);
 	}
 
+	{
+		auto strip = [](std::string s, const char c)
+		{
+			STDHelpers::StripSurrounding(s, c);
+			return s;
+		};
+		// Empty input previously underflowed and indexed past the end of the string.
+		TEST(strip("", '/'), "");
+		TEST(strip("/", '/'), "");
+		TEST(strip("///", '/'), "");
+		TEST(strip("a", '/'), "a");
+		TEST(strip("/a/", '/'), "a");
+		TEST(strip("//a/b//", '/'), "a/b");
+		TEST(strip("a/b", '/'), "a/b");
+	}
+	{
+		// Mirrors the description stripping in GitAPI::Commit, where a whitespace-only
+		// description becomes empty partway through the sequence.
+		std::string desc = "\n";
+		STDHelpers::StripSurrounding(desc, '\n');
+		STDHelpers::StripSurrounding(desc, '\r');
+		STDHelpers::StripSurrounding(desc, ' ');
+		STDHelpers::StripSurrounding(desc, '\t');
+		TEST(desc, "");
+	}
+
 	TEST(Time::GetTimezoneMinutes("2022/03/15 09:56:15 -0400 EDT"), -240);
 	TEST(Time::GetTimezoneMinutes("2022/03/09 22:59:04 -0800 PST"), -480);
 	TEST(Time::GetTimezoneMinutes("2022/03/09 22:59:04 +0800 PST"), +480);
