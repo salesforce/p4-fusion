@@ -53,7 +53,9 @@ void STDHelpers::StripSurrounding(std::string& source, const char c)
 	{
 		start++;
 	}
-	while (end - 1 > start && source[end - 1] == c)
+	// Use "end > start" rather than "end - 1 > start"; the latter underflows
+	// when the string is empty and indexes far past the end of the string.
+	while (end > start && source[end - 1] == c)
 	{
 		end--;
 	}
