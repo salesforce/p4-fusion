@@ -55,6 +55,9 @@ These execution times are expected to scale as expected with larger depots (mill
 --networkThreads [Optional, Default is 16]
         Specify the number of threads in the threadpool for running network calls. Defaults to the number of logical CPUs.
 
+--noCLRefs [Optional, Default is false]
+        Disable creating a 'refs/cl/<CL>' Git reference for each commit. These refs let you look up the commit for a given Perforce changelist number directly, e.g. 'git show cl/12345'. Enabled by default.
+
 --noColor [Optional, Default is false]
         Disable colored output.
 
@@ -86,6 +89,16 @@ These execution times are expected to scale as expected with larger depots (mill
         Specify which P4USER to use. Please ensure that the user is logged in.
 ```
 
+### Capturing Output
+
+Though not required, we recommend capturing the output from standard out and standard error.  This allows you to review any errors reported by the tool, and also captures the mapping between the git commit ID, git branch, and Perforce changelist.
+
+With a POSIX shell, you can capture them both to the same file with:
+
+```shell
+p4-fusion ARGUMENTS 2>&1 | tee p4-fusion.log
+```
+
 ## Notes On Branches
 
 When at least one branch argument exists, the tool will enable branching mode.
@@ -99,6 +112,20 @@ If a Perforce changelist contains an integration like action (move, integrate, c
 Because Perforce integration isn't a 1-to-1 mapping onto Git merge, there can be situations where having the tool mark a commit as a merge, but not bringing over all the changes, leads to later merge logic not picking up every changed file correctly.  To avoid this situation, the `--noMerge true` will ensure they only have the single zero-content root commit shared, so any merge done after the migration will force full file tree inspection.
 
 If the Perforce tree contains sub-branches, such as `//base/tree/sub` being a sub-branch of `//base/tree`, then you can use the arguments `--path //base/... --branch tree/sub:tree-sub --branch tree`.  The ordering is important here - provide the deeper paths first to have them take priority over the others.  Because Git creates branches with '/' characters as implicit directories, you must provide the Git branch alias to prevent Git reporting an error where the branch "tree" can't be created because is already a directory, or "tree/sub" can't be created because "tree" isn't a directory.
+
+## Notes on CL Git refs
+
+By default, every commit created by p4-fusion is also given a Git reference in the form `refs/cl/<CL>`, where `<CL>` is the Perforce changelist number that produced the commit. This lets you go from a changelist number straight to the commit it produced without searching commit messages, e.g.:
+
+```shell
+git show cl/12345
+git rev-parse cl/12345
+git log cl/12345
+```
+
+This is enabled by default. Pass `--noCLRefs true` to disable creating these references, for example if you don't want the extra refs cluttering `git for-each-ref`/`git ls-remote`, or don't want them pushed along with the mirrored repository.
+
+Each ref is created as a loose ref file, one per changelist. On very large depots (millions of CLs) this creates a correspondingly large number of files under `.git/refs/cl/`; running `git pack-refs --all` periodically on the destination repository is recommended to keep this efficient.
 
 ## Notes on stream mapping mode
 
@@ -131,7 +158,7 @@ A side effect of stream mapping mode is that you can use stream mappings to excl
 
 In order to test the validity of the logic, we need to run the program over a Perforce depot and compare each changelist against the corresponding Git commit SHA, to ensure the files match up.
 
-The provided script [validate-migration.sh](validate-migration.sh) runs through every generated Git commit, and ensures the file state exactly matches the state of the Perforce depot.
+The provided script [validate-migration.sh](validate-migration.sh) runs through every generated Git commit, and ensures the file state exactly matches the state of the Perforce depot.  In order to run this script, you must capture the output from the p4-fusion command to a file.
 
 Because of the extra effort the script performs, expect it to take orders of magnitude longer than the original p4-fusion execution.
 
@@ -192,6 +219,12 @@ E.g. You can build tests and at the same time enable profiling by running `./gen
 There should be a Git repo being created in the `clones/.git` directory with commits being created as the tool runs.
 
 > Note: The Git repository is created bare i.e. without a working directory and running the same command again shall detect the last committed CL and only continue from that CL onwards. Binaries files are ignored by default and this behaviour can be changed by using the `--includeBinaries` option. We do not handle `.git` directories in the Perforce history.
+
+If you wish to check your results with the [validate-migration.sh](#checking-results) script, then you will also need to capture the output from standard out.  You can do that by running the command, like above, with the standard shell commands to pipe the output to a file:
+
+```shell
+./build/p4-fusion/p4-fusion ARGUMENTS | tee p4-fusion.log
+```
 
 ## Contributing
 
